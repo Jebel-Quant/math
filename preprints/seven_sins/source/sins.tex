@@ -81,7 +81,7 @@
 
 \author{Thomas Schmelzer and Raphael Hauser}
 
-\date{10 October 2013}
+\date{10 October 2013, revised 18 December 2026}
 
 \renewcommand{\thefootnote}{\fnsymbol{footnote}}
 \renewcommand{\thefootnote}{\arabic{footnote}}
@@ -89,7 +89,7 @@
 \maketitle
 
 \begin{abstract}
-Although modern portfolio theory has been in existence for over 60 years, fund managers often struggle to get its models to produce reliable portfolio allocations without strongly constraining the decision vector by tight bands of strategic allocation targets. The two main root causes to this problem are inadequate parameter estimation and numerical artifacts. When both obstacles are overcome, portfolio models yield excellent allocations. In this paper, which is primarily aimed at practitioners, we discuss the most common mistakes in setting up portfolio models and in solving them algorithmically. 
+Although modern portfolio theory has been in existence for over 70 years, fund managers often struggle to get its models to produce reliable portfolio allocations without strongly constraining the decision vector by tight bands of strategic allocation targets. The two main root causes to this problem are inadequate parameter estimation and numerical artifacts. Such constraints help because they shrink the covariance estimate, as Jagannathan and Ma showed for the long-only constraint; the shrinkage is implicit and its strength is not chosen by anyone. We argue for estimating the parameters with care and shrinking explicitly instead. In this paper, which is primarily aimed at practitioners, we discuss the most common mistakes in setting up portfolio models and in solving them algorithmically, and measure their effect in experiments on a market whose covariance is known. 
 \end{abstract}
 
 \begin{AMS}
@@ -102,7 +102,51 @@ Portfolio theory, mean-variance optimization, conic optimization.
 
 
 \section{Introduction}
-Modern portfolio theory  \cite{Markowitz, capm, Sharpe} formulates the asset allocation problem as an optimization model, with the objective of maximising the expected portfolio return subject to keeping the estimated risk below a predefined level (the ``risk budget''). In theory, this approach should result in a  carefully diversified asset allocation across various investable assets. In practice, however, optimal asset allocations computed from portfolio models are often seen as counterintuitive and ill-diversified, as they may contain large positions in just a few assets, and a large number of very small positions \cite{Michaud}. To overcome this problem, fund managers often impose additional constraints in the form of strategic allocation targets. We have found however, that the imposition of allocation targets is artficial and unnecessary if both the parameter estimation and the numerics that go into a portfolio model are carried out very carefully. This paper is aimed primarily at practitioners. Inspired by an essay by Wilmott \cite{WilmottFAQ}, we give a list of seven sins in portfolio optimization that should be avoided at all cost.
+Modern portfolio theory  \cite{Markowitz, capm, Sharpe} formulates the asset allocation problem as an optimization model, with the objective of maximising the expected portfolio return subject to keeping the estimated risk below a predefined level (the ``risk budget''). In theory, this approach should result in a  carefully diversified asset allocation across various investable assets. In practice, however, optimal asset allocations computed from portfolio models are often seen as counterintuitive and ill-diversified, as they may contain large positions in just a few assets, and a large number of very small positions \cite{Michaud}. To overcome this problem, fund managers often impose additional constraints in the form of strategic allocation targets.
+
+The first version of this paper called such targets artificial and unnecessary once the parameter
+estimation and the numerics are carried out carefully. That was too quick. Jagannathan and
+Ma~\cite{jagannathan} showed that a constraint of this kind is itself an estimator. Let $x$ solve the fully
+invested, long-only minimum-variance problem
+\begin{equation}\label{longonly}
+\min_{x\in\R^n}\,x^{\T}Qx \quad\text{s.t. } e^{\T}x=1,\ x\geq 0,
+\end{equation}
+where $e$ is the vector of ones. Its optimality conditions read $Qx=\gamma e+d$ for some $\gamma\in\R$
+and $d\geq 0$ with $d_ix_i=0$. Set
+\[
+\widetilde Q = Q-(de^{\T}+ed^{\T}).
+\]
+Then $\widetilde Qx = Qx-d\,(e^{\T}x)-e\,(d^{\T}x) = \gamma e$, so $x$ satisfies the optimality condition
+of the problem without the sign constraint, for the covariance $\widetilde Q$ in place of $Q$. Each asset
+that the constraint holds at zero has its covariances with all other assets lowered by $d_i$. These are the
+assets the unconstrained portfolio would sell short, and an asset is sold short in a minimum-variance
+portfolio when its estimated covariances with the rest are high, which is where estimation error makes them
+too high. The constraint is a shrinkage of the estimate.
+
+Table~\ref{tab:longonly} shows the effect in the rolling backtest of Section~\ref{sec:conditioning}, now for
+the minimum-variance portfolio, rebalanced \JMRebalances{} times. The constraint was binding for a median
+of \JMBinding{} of the \JMN{} assets, $\widetilde Qx$ was a multiple of $e$ to within a relative
+$\JMResidual$, and the smallest eigenvalue of $\widetilde Q$ was never below \JMEigRatio{} times that of
+$Q$. The long-only constraint cut the excess risk over the true minimum-variance portfolio from
+\JMExcessSample{} to \JMExcessLong{} and had the lowest turnover. Ledoit--Wolf shrinkage cut the risk
+further, to \JMExcessShrunk.
+
+\begin{table}[ht]
+\centering
+\caption{The minimum-variance portfolio from a \JMWindow-day sample covariance of $n=\JMN$ assets: true
+risk in excess of the true minimum-variance portfolio and mean turnover $\norm{x(t)-x(t-1)}_1$, over
+\JMRebalances{} rebalances.}
+\label{tab:longonly}
+\input{tables/longonly}
+\end{table}
+
+Allocation targets are therefore not artificial. What we hold against them is that the shrinkage they
+perform is implicit: its strength depends on where the bounds happen to lie, not on the data, and it
+cannot be tested apart from them. Estimating the parameters with care (Section~\ref{sec:negative}) and
+shrinking in the open (Section~\ref{sec:conditioning}) achieves the same end with a parameter one chooses
+and can validate.
+
+This paper is aimed primarily at practitioners. Inspired by an essay by Wilmott \cite{WilmottFAQ}, we give a list of seven sins in portfolio optimization that should be avoided at all cost.
 
 \section{The model problem}
 The best known investment model is the one-period Mean-Variance (MV) model of Markowitz \cite{Markowitz}. For the purposes of this paper we restrict ourselves to this model, as it is both very simple and widely known among the readership and yet of fundamental interest in finance. A very similar discussion could be held about more complex multiperiod models that involve more general risk terms. For the sake of completeness and to define the notation, we start with a brief recap of the MV model. 
@@ -194,7 +238,7 @@ portfolio does not depend on $\sigsq$.
 \section{A List of Seven Sins}
 We identified the model formulation, the estimation of parameters and the algorithmic solution as potential mine fields of portfolio optimization.  Another mine field concerns parameter uncertainty. In order to keep the technical difficulty of this paper to a minimum, we chose not to deal with this issue here, but we refer our readers to the extensive recent literature on robust optimization \cite{bertsimas, bertsimasSim, Ceria_Stubbs, ElGhaoui_Oks_Oustry, Goldfarb_Iyengar, gregory,Halldorsson_Tutuncu, hauser-tutuncu, Schottle, Schottle2, Koenig_Tutuncu}. Among the countless ways to produce unsatisfactory results through portfolio modelling, we chose to discuss just seven of the most common mistakes that we have seen committed. 
 
-\subsection{Negative Eigenvalues in the Covariance Matrix}
+\subsection{Negative Eigenvalues in the Covariance Matrix}\label{sec:negative}
 This is a true classic that deserves the top spot here. A single negative eigenvalue (even if close to zero) can spoil it all.  In practice the covariance matrix $Q$ is estimated using historic data. It is tempting to estimate the elements of the matrix using independent processes for each entry, e.g. moving averages with distinct update rates. This is a recipe for disaster. We illustrate the consequences:
 
 Let $Q$ be a  symmetric real matrix. Then there exists a real orthonormal matrix $V$ such that $D = V^{\T}QV$ is a diagonal matrix. The diagonal entries of $D$ are the eigenvalues of $Q$. The columns of $V$ are the eigenvectors. Let us assume that there exists an eigenvector $v$ associated with a negative eigenvalue $\lambda$. Then $v^{\T}Qv = \lambda v^{\T}v = \lambda < 0$.
@@ -244,7 +288,7 @@ problem of large positions. However, the positions will still be completely nons
 extra constraints may not be applicable to all asset classes.\footnote{For example, the self-financing condition 
 does not make sense for portfolios of future contracts.} Although there exist some approaches to correct estimated and polluted covariances, see Higham~\cite{Higham}, we found that a careful analysis of the estimation process itself adds far more value to the trading strategy. 
 
-\subsection{Being Unaware of Ill-Conditioning}
+\subsection{Being Unaware of Ill-Conditioning}\label{sec:conditioning}
 The second sin is of more subtle nature and yet more dramatic.
 For almost rank deficient matrices the ellipsoid in Fig. \ref{fig:volCon1} becomes very cigar-shaped. The eigenvectors associated with small eigenvalues will change strongly under even very small perturbations of the matrix. In a typical backtest the entries of such a matrix are updated and hence the ellipsoid will rotate.
 
@@ -538,6 +582,12 @@ N.J.\ Higham.
 Computing the nearest correlation matrix -- a problem from finance. 
 {\em IMA J.\ Numer.\ Anal.}, 
 Vol.\ 22, no.\ 3, pp.\ 329--343, 2002.
+
+\bibitem{jagannathan}
+R.\ Jagannathan and T.\ Ma.
+Risk reduction in large portfolios: Why imposing the wrong constraints helps.
+{\em Journal of Finance}.
+Vol.\ 58, no.\ 4, pp.\ 1651--1683, 2003.
 
 \bibitem{laloux}
 L.\ Laloux, P.\ Cizeau, J.-P.\ Bouchaud and M.\ Potters.
