@@ -68,6 +68,9 @@
 \newtheorem{remark}[theorem]{Remark}
 \newtheorem{example}{Example}
 \newtheorem{counterexample}{Counter Example}
+
+% Every number quoted from the experiments is a macro written by code/paper.py.
+\input{tables/numbers}
 \newtheorem{problem}{Problem}
 \providecommand{\abs}[1]{\lvert#1\rvert}
 \providecommand{\norm}[1]{\lVert#1\rVert}
@@ -203,7 +206,39 @@ $\tau |\mu^{\T}v|$ that satisfies the risk budget, since
 x^{\T} Q x=\tau^2\lambda<0\leq\sigsq. 
 \end{equation*}
 This might entice one to take arbitrarily large positions in the erroneous belief that the risk budget 
-will not be exceeded. Some argue that the introduction of extra constraints such as 
+will not be exceeded.
+
+How often this happens is easy to measure.\footnote{The experiments in this paper use synthetic returns
+drawn from a three-factor model, so that the true covariance $\Sigma$ is known and every estimate can be
+judged against it. The code that produces every number, table and figure is in
+\url{https://github.com/Jebel-Quant/math}, under \texttt{preprints/seven\_sins}.}
+We estimated the variances of $n$ assets by exponentially weighted averages of squared daily returns with
+half-life $h_{\mathrm{var}}$, and the covariances by the same averages with a longer half-life
+$h_{\mathrm{cov}}$, a common choice since variances are believed to move faster than correlations. Each
+entry is a sensible estimate. Table~\ref{tab:negative} gives the share of \SinOneDates{} consecutive days on
+which the matrix they form had a negative eigenvalue. For $n=\SinOneN$ and half-lives of \SinOneHlVar{} and
+\SinOneHlCov{} days this happened on \SinOneShare{} of the days (Figure~\ref{fig:lambdamin}). On the worst
+day the estimate had \SinOneNegCount{} negative eigenvalues, the smallest $\SinOneLambda$. Its unit
+eigenvector claims a negative variance; under $\Sigma$ it is an ordinary long--short portfolio with a daily
+volatility of \SinOneTrueVol, against \SinOneAssetVol{} for the median single asset.
+
+\begin{table}[ht]
+\centering
+\caption{Share of days on which the entrywise estimate of $Q$ has a negative eigenvalue, by half-lives
+(in days) and number of assets $n$.}
+\label{tab:negative}
+\input{tables/negative}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.8\textwidth]{figs/lambda_min.pdf}
+\caption{Smallest eigenvalue of the entrywise estimate of $Q$ for $n=\SinOneN$,
+$h_{\mathrm{var}}=\SinOneHlVar$ and $h_{\mathrm{cov}}=\SinOneHlCov$ days, on each of \SinOneDates{} days.}
+\label{fig:lambdamin}
+\end{figure}
+
+Some argue that the introduction of extra constraints such as 
 the self-financing condition $\sum_i x_i=1$ and non-shortselling conditions $x_i\geq 0$ avoids the 
 problem of large positions. However, the positions will still be completely nonsensical, and the 
 extra constraints may not be applicable to all asset classes.\footnote{For example, the self-financing condition 
@@ -237,6 +272,27 @@ Q' = \kappa Q + (1 - \kappa) \eye, \,\,\, 0 \leq \kappa \leq 1
 \]
 where $\eye$ is the identity matrix. So the eigenvalues of $Q'$ are $(1-\kappa) + \kappa \lambda_i > 1 - \kappa$.
 Although matrix shrinkage towards $\eye$ does not change the eigenvectors, and hence eigenvectors are still equally sensitive to noise, the eigenvalues are bounded away from zero. This weakens the impact of the last few eigenvectors, especially as $\mu$ tends to be close to orthogonal to them.  A third approach that shows excellent practical results was developed by Zuev \cite{Zuev}, who used semi-definite programming to maximize the smallest eigenvalue among the covariance matrices $Q$ that lie in a certain subset of the set of symmetric positive definite matrices.
+
+Table~\ref{tab:conditioning} shows the size of the effect in a rolling backtest. We took $n=\SinTwoN$ assets,
+estimated $Q$ from the last \SinTwoWindow{} days, and computed the portfolio \eqref{anaSolution} with a daily
+risk budget of $\sigg=1\%$ every \SinTwoStep{} days, \SinTwoRebalances{} times. The expected returns $\mu$ were
+taken as known, so every error is the covariance's. Positions are in units of capital. Built from the
+sample covariance, the portfolio always predicts a risk of exactly $\sigg$. Its true risk was \SinTwoRealised{}
+times that on average, each rebalance traded \SinTwoTurnover{} units of capital, and its true Sharpe ratio was
+\SinTwoEfficiency{} of the best attainable. Shrinkage with the Ledoit--Wolf intensity
+($1-\kappa\approx\SinTwoKappa$) removes much of the damage. Clipping the eigenvalues below the
+Marchenko--Pastur edge removes nearly all of it, but the synthetic market is a factor model, which is the
+structure clipping assumes; real returns are less obliging.
+
+\begin{table}[ht]
+\centering
+\caption{The portfolio \eqref{anaSolution} in a rolling backtest, by covariance estimate: median condition
+number, true risk relative to the budget $\sigg$, mean turnover $\norm{x(t)-x(t-1)}_1$ per rebalance, final
+gross position $\norm{x}_1$, and true Sharpe ratio as a share of the best attainable. Means over
+\SinTwoRebalances{} rebalances.}
+\label{tab:conditioning}
+{\small\input{tables/conditioning}}
+\end{table}
 
 \subsection{Going the Intermediate Step}
 We have observed that some find it simply too tempting to bypass all the maths by using a more trivial intermediate stage in the optimization process. Rather than solving the toy problem \eqref{mean variance},  some practitioners first identify the unit-vector $y$ that results in the maximal expected return. This vector is $\mu/\norm{\mu}$. In a second stage they then identify the scaling factor $\eta$ that achieves 
@@ -305,7 +361,29 @@ it is not designed to exploit any of the strong mathematical structures that und
 particular convexity, and as a result it converges far less robustly and much more slowly than modern 
 convex optimization solvers. 
 
-To demonstrate the fallacy of simulated annealing we tried to implement a simple scheme. However, even the most basic convex and constrained problems are hard to approximate with such algorithms and require careful tuning. It remains a black art. In a multi-period setting in which the portfolio positions are frequently updated, it is of utmost importance to choose a robust solver that yields reproducible results free of random fluctuations that cause unnecessary transaction costs when rebalancing the portfolio. The issue of transaction costs is so important that it is wise to reduce the fluctuations that occur as a function of the changing model parameters even further, by ways of regularization terms. The use of a fast, robust, reliable, deterministic algorithm is also hugely important in any back-testing framework for quantitative trading in which one wishes to study the statistical behavior of the trading strategy and avoid all avoidable sources of artificial randomness.  
+To test this we wrote the simple scheme a practitioner would, for the fully invested, long-only version of
+\eqref{Mean Variance 2} with $n=\SinFiveN$ assets and a risk budget a quarter above the smallest attainable
+one (Section~\ref{sec:impossible}). Each move shifts weight from one asset to another, so the budget and
+sign constraints hold exactly; the risk constraint enters as a penalty; the temperature is cooled
+geometrically, with start and end values picked from a small grid on this very instance.
+Table~\ref{tab:annealing} compares \SinFiveRuns{} runs with different random seeds to the interior-point
+solver Clarabel. After 200\,000 steps the median run still fell \SinFiveGap{} short of the optimal expected
+return and took about \SinFiveSpeedup{} times as long on our machine; more steps narrowed the median gap but
+not the worst one. With a tenth of the penalty weight the annealer returned portfolios whose risk exceeded
+the budget by up to \SinFiveLaxViolation. The last column of the table is the mean $\ell_1$ distance between
+the portfolios of two runs: \SinFiveSpread{} units of capital that a strategy would trade for no reason but
+the random seed.
+
+\begin{table}[ht]
+\centering
+\caption{Simulated annealing against an interior-point solver on a long-only problem with $n=\SinFiveN$
+assets. Time per run, gap to the optimal expected return (median and worst of \SinFiveRuns{} runs), and mean
+$\ell_1$ distance between the solutions of two runs.}
+\label{tab:annealing}
+\input{tables/annealing}
+\end{table}
+
+In a multi-period setting in which the portfolio positions are frequently updated, it is of utmost importance to choose a robust solver that yields reproducible results free of random fluctuations that cause unnecessary transaction costs when rebalancing the portfolio. The issue of transaction costs is so important that it is wise to reduce the fluctuations that occur as a function of the changing model parameters even further, by ways of regularization terms. The use of a fast, robust, reliable, deterministic algorithm is also hugely important in any back-testing framework for quantitative trading in which one wishes to study the statistical behavior of the trading strategy and avoid all avoidable sources of artificial randomness.  
 
 Most portfolio problems have reformulations as second order cone programming problems (SOCPs), 
 or, occasionally semidefinite programming problems (SDPs). Such problems can be solved in 
@@ -316,7 +394,8 @@ speed and reliability. Leading codes include the following:
 \begin{itemize}
 \item SDPT3 \cite{sdpt3}, see \url{https://github.com/sqlp/sdpt3},  
 is freely available for Matlab and Octave.
-\item SeDuMi \cite{sedumi}, see \url{https://github.com/sqlp/sedumi}, is very similar to SDPT3. 
+\item SeDuMi \cite{sedumi}, which is very similar to SDPT3, see
+\url{https://github.com/sqlp/sedumi}.
 \item MOSEK \cite{MarkowitzMosek}, see \url{https://www.mosek.com}, is the leading commercial conic 
 programming solver and has interfaces for the most common programming languages.
 \end{itemize}
@@ -358,7 +437,7 @@ algorithm. In the example above, a linear objective with linear constraints and 
 Using more advanced conic techniques, one can also model more realistic cost models such as
 $\sum_{i=1}^n p_i \lvert x_i - x^0_i\rvert^{3/2}$ or $\sum_{i=1}^n p_i \lvert x_i - x^0_i\rvert^{4/3}$.
 
-\subsection{Solving the Impossible}
+\subsection{Solving the Impossible}\label{sec:impossible}
 The reason why sometimes even the most sophisticated solver cannot find a solution is because there is none.
 A feasible domain can be empty. A modern solver can detect such a situation.
 

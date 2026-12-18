@@ -1,0 +1,27 @@
+# Everything below is produced by `make` from sins.tex and code/*.py.
+
+# The built paper
+sins.pdf
+
+# The arXiv submission and its staging directory
+sins-arxiv.zip
+.arxiv/
+
+# pdfLaTeX intermediates
+*.aux
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.bbl
+*.blg
+*.fls
+*.synctex.gz
+
+# Written by code/paper.py
+# figs/
+.assets.stamp
+
+# Python
+__pycache__/
