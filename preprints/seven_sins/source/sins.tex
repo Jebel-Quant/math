@@ -409,7 +409,7 @@ To test this we wrote the simple scheme a practitioner would, for the fully inve
 \eqref{Mean Variance 2} with $n=\SinFiveN$ assets and a risk budget a quarter above the smallest attainable
 one (Section~\ref{sec:impossible}). Each move shifts weight from one asset to another, so the budget and
 sign constraints hold exactly; the risk constraint enters as a penalty; the temperature is cooled
-geometrically, with start and end values picked from a small grid on this very instance.
+geometrically, with start and end values picked from a small grid on this instance.
 Table~\ref{tab:annealing} compares \SinFiveRuns{} runs with different random seeds to the interior-point
 solver Clarabel. After 200\,000 steps the median run still fell \SinFiveGap{} short of the optimal expected
 return and took about \SinFiveSpeedup{} times as long on our machine; more steps narrowed the median gap but
